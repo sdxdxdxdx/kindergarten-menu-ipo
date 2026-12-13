@@ -51,9 +51,9 @@ function Find-Postgres {
 
 $javaExe = Find-Java
 $pg = Find-Postgres
-$jar = Join-Path $PSScriptRoot 'runtime\kindergarten-menu.jar'
+$jar = Join-Path $PSScriptRoot 'target\kindergarten-menu.jar'
 if (!(Test-Path -LiteralPath $jar -PathType Leaf)) {
-    $jar = Join-Path $PSScriptRoot 'target\kindergarten-menu.jar'
+    $jar = Join-Path $PSScriptRoot 'runtime\kindergarten-menu.jar'
 }
 if (!(Test-Path -LiteralPath $jar -PathType Leaf)) {
     throw 'JAR not found. Run mvn package in this folder.'
