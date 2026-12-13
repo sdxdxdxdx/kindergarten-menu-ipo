@@ -15,6 +15,7 @@
             </p>
         </div>
         <div class="actions">
+            <a class="button secondary" th:href="@{/menus/{id}/xlsx(id=${menu.summary.id})}">Скачать Excel</a>
             <a th:if="${canEdit}" class="button primary"
                th:href="@{/menus/{id}/edit(id=${menu.summary.id})}">Изменить</a>
         </div>
