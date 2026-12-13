@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout :: head(${menuId == null ? 'Создание меню' : 'Редактирование меню'})}"></head>
+<body>
+<header th:replace="~{layout :: header}"></header>
+<main class="wrap narrow">
+    <a class="back" th:href="${menuId == null} ? @{/menus} : @{/menus/{id}(id=${menuId})}"
+       th:text="${menuId == null ? 'К списку меню' : 'К карточке меню'}">Назад</a>
+    <h1 th:text="${menuId == null ? 'Создание меню' : 'Редактирование меню'}">Создание меню</h1>
+    <form class="editor" th:object="${menuForm}"
+          th:action="${menuId == null} ? @{/menus} : @{/menus/{id}(id=${menuId})}" method="post" novalidate>
+        <p th:if="${#fields.hasAnyErrors()}" class="notice error" role="alert">Проверьте выделенные поля.</p>
+        <p th:if="${suggested}" class="notice" role="status">Блюда подобраны. Проверьте состав и сохраните меню.</p>
+        <fieldset class="surface">
+            <legend>Дата и группа</legend>
+            <div class="fields top-fields">
+                <div>
+                    <label for="date">Дата</label>
+                    <input type="date" th:field="*{date}" min="1900-01-01" max="2100-12-31"
+                           th:errorclass="invalid" aria-describedby="err-date">
+                    <p class="field-error" id="err-date" th:errors="*{date}"></p>
+                </div>
+                <div>
+                    <label for="groupId">Группа</label>
+                    <select th:field="*{groupId}" th:errorclass="invalid" aria-describedby="err-group">
+                        <option value="">Выберите группу</option>
+                        <option th:each="group : ${groups}" th:value="${group.id}"
+                                th:text="${group.name + ' (' + group.ageBand + ')'}"></option>
+                    </select>
+                    <p class="field-error" id="err-group" th:errors="*{groupId}"></p>
+                </div>
+                <div>
+                    <label for="portions">Количество порций</label>
+                    <input type="number" th:field="*{portions}" min="1" max="100" step="1"
+                           th:errorclass="invalid" th:aria-describedby="${#fields.hasErrors('portions') ? 'err-portions' : null}">
+                    <p class="field-error" id="err-portions" th:errors="*{portions}"></p>
+                </div>
+            </div>
+        </fieldset>
+        <fieldset class="surface">
+            <legend>Состав меню</legend>
+            <button class="secondary suggest" type="submit" name="action" value="suggest">Подобрать блюда</button>
+            <div class="fields dish-fields">
+                <div th:each="slot : ${slots}">
+                    <label th:for="${slot.field}" th:text="${slot.label}"></label>
+                    <select th:field="*{__${slot.field}__}" th:errorclass="invalid"
+                            th:aria-describedby="${#fields.hasErrors(slot.field) ? 'err-' + slot.field : null}">
+                        <option value="">Выберите блюдо</option>
+                        <option th:each="dish : ${dishes.get(slot)}" th:value="${dish.id}" th:text="${dish.name}"></option>
+                    </select>
+                    <p class="field-error" th:id="${'err-' + slot.field}" th:errors="*{__${slot.field}__}"></p>
+                </div>
+            </div>
+        </fieldset>
+        <div class="actions submit-row">
+            <button class="primary" type="submit" name="action" value="save">Сохранить</button>
+            <a class="button secondary" th:href="${menuId == null} ? @{/menus} : @{/menus/{id}(id=${menuId})}">Отмена</a>
+        </div>
+    </form>
+</main>
+</body>
+</html>

@@ -1,0 +1,73 @@
+:root {
+    color-scheme: light;
+    --ink: #23332e;
+    --muted: #52645c;
+    --green: #245641;
+    --line: #d2dfd6;
+    --paper: #fff;
+    --page: #f5f7f3;
+    --danger: #8f2426;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--ink); font: 16px/1.5 "Segoe UI", Arial, sans-serif; }
+header { background: var(--paper); border-bottom: 1px solid var(--line); }
+.wrap { max-width: 1020px; width: calc(100% - 64px); margin-inline: auto; }
+.header-row { min-height: 66px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.brand { color: var(--green); font-weight: 700; font-size: 19px; text-decoration: none; }
+main { padding-block: 30px 44px; }
+.narrow { max-width: 860px; }
+.login { max-width: 410px; }
+h1 { margin: 0; font-size: clamp(25px, 5vw, 34px); line-height: 1.18; letter-spacing: -.018em; }
+a { color: var(--green); text-underline-offset: 3px; }
+a:hover { text-decoration-thickness: 2px; }
+button, .button {
+    display: inline-flex; min-height: 40px; justify-content: center; align-items: center;
+    border-radius: 7px; border: 1px solid transparent; padding: 8px 14px; cursor: pointer;
+    font: inherit; font-size: 15px; font-weight: 650; text-decoration: none;
+}
+:focus-visible { outline: 3px solid #518365; outline-offset: 2px; }
+.primary { background: var(--green); color: #fff; }
+.primary:hover { background: #193f30; }
+.secondary { color: var(--green); border-color: #a8c0b0; background: var(--paper); }
+.secondary:hover { background: #eaf2ec; }
+.danger { color: var(--danger); border-color: #d9a8a8; background: var(--paper); }
+.danger:hover { background: #fae8e8; }
+.page-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 21px; }
+.back { display: inline-block; margin-bottom: 15px; }
+.metadata { display: flex; gap: 6px 16px; flex-wrap: wrap; margin: 9px 0 0; color: var(--muted); }
+.actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.table-wrap { overflow: auto; background: var(--paper); border: 1px solid var(--line); border-radius: 9px; }
+table { width: 100%; border-collapse: collapse; min-width: 480px; }
+th, td { text-align: left; padding: 11px 15px; border-bottom: 1px solid var(--line); }
+thead, tfoot { background: #eaf1eb; }
+tbody tr:last-child td, tfoot th, tfoot td { border-bottom: 0; }
+tfoot th, tfoot td { border-top: 1px solid var(--line); font-weight: 650; }
+.number { text-align: right; font-variant-numeric: tabular-nums; }
+.date { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.notice { border: 1px solid #a6c5af; background: #eaf3ea; border-radius: 7px; padding: 9px 12px; color: #225238; margin: 0 0 14px; }
+.notice.error { background: #fff4f2; border-color: #dbafab; color: var(--danger); }
+.detail-footer { margin-top: 14px; display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+.detail-footer p { margin: 0; }
+.surface { border: 1px solid var(--line); background: var(--paper); border-radius: 9px; padding: 15px 18px; }
+.empty { margin: 0; }
+.editor, .login-form { margin-top: 18px; }
+.editor fieldset { margin: 0 0 13px; min-width: 0; }
+legend { padding: 0 6px; font-weight: 700; }
+label { display: block; font-weight: 600; margin-bottom: 5px; }
+.fields { display: grid; gap: 12px; }
+.top-fields { grid-template-columns: 1fr 1.35fr 1fr; }
+.dish-fields { grid-template-columns: 1fr 1fr; }
+input, select { width: 100%; min-width: 0; min-height: 41px; padding: 7px 9px; color: var(--ink); background: #fff;
+    border: 1px solid #a7b8ad; border-radius: 6px; font: inherit; }
+input.invalid, select.invalid { border-color: var(--danger); }
+.field-error { color: var(--danger); font-size: 14px; margin: 5px 0 0; }
+.editor .suggest { margin-bottom: 12px; }
+.login-form input { margin-bottom: 12px; }
+.submit-row { margin-top: 17px; }
+@media (max-width: 590px) {
+    .wrap { width: calc(100% - 32px); }
+    body { font-size: 15px; }
+    main { padding-top: 22px; }
+    .top-fields, .dish-fields { grid-template-columns: 1fr; }
+    th, td { padding: 9px 10px; }
+}

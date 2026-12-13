@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout :: head('Меню на день')}"></head>
+<body>
+<header th:replace="~{layout :: header}"></header>
+<main class="wrap">
+    <div class="page-heading">
+        <h1>Меню на день</h1>
+        <a th:if="${canEdit}" class="button primary" th:href="@{/menus/new}">Создать меню</a>
+    </div>
+    <p th:if="${notice}" class="notice" role="status" th:text="${notice}"></p>
+    <p th:if="${menus.empty}" class="surface empty">Сохранённых меню пока нет.</p>
+    <div th:unless="${menus.empty}" class="table-wrap" tabindex="0" aria-label="Сохранённые меню">
+        <table>
+            <thead><tr><th>Дата</th><th>Группа</th><th>Возраст</th><th class="number">Порций</th><th>Просмотр</th></tr></thead>
+            <tbody>
+                <tr th:each="item : ${menus}">
+                    <td class="date" th:text="${#temporals.format(item.date, 'dd.MM.yyyy')}"></td>
+                    <td th:text="${item.groupName}"></td>
+                    <td th:text="${item.ageBand}"></td>
+                    <td class="number" th:text="${item.portions}"></td>
+                    <td><a th:href="@{/menus/{id}(id=${item.id})}"
+                           th:aria-label="${'Открыть меню: ' + item.groupName + ', ' + #temporals.format(item.date, 'dd.MM.yyyy')}">Открыть</a></td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+</main>
+</body>
+</html>

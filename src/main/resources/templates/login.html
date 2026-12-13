@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout :: head('Вход')}"></head>
+<body>
+<header><div class="wrap header-row"><span class="brand">Меню детского сада</span></div></header>
+<main class="wrap login">
+    <h1>Вход</h1>
+    <p th:if="${param.error}" class="notice error" role="alert">Проверьте имя пользователя и пароль.</p>
+    <p th:if="${param.logout}" class="notice" role="status">Вы вышли из системы.</p>
+    <form class="surface login-form" th:action="@{/login}" method="post">
+        <label for="username">Имя пользователя</label>
+        <input id="username" name="username" autocomplete="username" required autofocus>
+        <label for="password">Пароль</label>
+        <input id="password" name="password" type="password" autocomplete="current-password" required>
+        <button class="primary" type="submit">Войти</button>
+    </form>
+</main>
+</body>
+</html>

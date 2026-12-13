@@ -1,0 +1,12 @@
+<!doctype html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout :: head('Доступ запрещён')}"></head>
+<body>
+<header th:replace="~{layout :: header}"></header>
+<main class="wrap">
+    <h1>Доступ запрещён</h1>
+    <p>Вашей учётной записи доступен просмотр сохранённых меню.</p>
+    <a th:href="@{/menus}">К списку меню</a>
+</main>
+</body>
+</html>

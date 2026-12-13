@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head th:fragment="head(title)">
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="${title + ' | Меню детского сада'}">Меню детского сада</title>
+    <link rel="stylesheet" th:href="@{/styles.css}">
+</head>
+<body>
+<header th:fragment="header">
+    <div class="wrap header-row">
+        <a class="brand" th:href="@{/menus}">Меню детского сада</a>
+        <form th:action="@{/logout}" method="post">
+            <button class="secondary signout" type="submit">Выйти</button>
+        </form>
+    </div>
+</header>
+</body>
+</html>

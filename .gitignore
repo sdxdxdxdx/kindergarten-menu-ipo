@@ -1,0 +1,8 @@
+/target/
+/.local/
+*.log
+.idea/
+.vscode/
+.env
+/runtime/
+.env.*

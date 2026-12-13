@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout :: head('Карточка меню')}"></head>
+<body>
+<header th:replace="~{layout :: header}"></header>
+<main class="wrap">
+    <a class="back" th:href="@{/menus}">К списку меню</a>
+    <div class="page-heading">
+        <div>
+            <h1 th:text="${'Меню на ' + #temporals.format(menu.summary.date, 'dd.MM.yyyy')}">Меню на день</h1>
+            <p class="metadata">
+                <span th:text="${menu.summary.groupName}"></span>
+                <span th:text="${menu.summary.ageBand}"></span>
+                <span th:text="${'Порций: ' + menu.summary.portions}"></span>
+            </p>
+        </div>
+        <div class="actions">
+            <a th:if="${canEdit}" class="button primary"
+               th:href="@{/menus/{id}/edit(id=${menu.summary.id})}">Изменить</a>
+        </div>
+    </div>
+    <p th:if="${notice}" class="notice" role="status" th:text="${notice}"></p>
+    <div class="table-wrap" tabindex="0" aria-label="Состав меню">
+        <table>
+            <thead><tr><th>Позиция</th><th>Блюдо</th><th class="number">Порция, г</th><th class="number">Ккал на порцию</th></tr></thead>
+            <tbody>
+                <tr th:each="line : ${menu.lines}">
+                    <td th:text="${line.slot.label}"></td>
+                    <td th:text="${line.dishName}"></td>
+                    <td class="number" th:text="${line.portionGrams}"></td>
+                    <td class="number" th:text="${line.energyKcal}"></td>
+                </tr>
+            </tbody>
+            <tfoot>
+                <tr><th colspan="2">Итого на человека</th>
+                    <td class="number" th:text="${menu.totalGrams}"></td>
+                    <td class="number" th:text="${menu.totalEnergy}"></td></tr>
+            </tfoot>
+        </table>
+    </div>
+    <div class="detail-footer">
+        <p><strong>Общий выход:</strong> <span th:text="${menu.totalBatchGrams + ' г'}"></span></p>
+        <form th:if="${canEdit}" th:action="@{/menus/{id}/delete(id=${menu.summary.id})}" method="post"
+              onsubmit="return confirm('Удалить это меню?');">
+            <button class="danger" type="submit">Удалить меню</button>
+        </form>
+    </div>
+</main>
+</body>
+</html>

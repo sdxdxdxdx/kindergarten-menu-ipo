@@ -1,0 +1,12 @@
+<!doctype html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout :: head('Страница не найдена')}"></head>
+<body>
+<header th:replace="~{layout :: header}"></header>
+<main class="wrap">
+    <h1>Страница не найдена</h1>
+    <p>Откройте доступное меню из списка.</p>
+    <a th:href="@{/menus}">К списку меню</a>
+</main>
+</body>
+</html>
