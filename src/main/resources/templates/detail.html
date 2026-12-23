@@ -15,7 +15,8 @@
             </p>
         </div>
         <div class="actions">
-            <a class="button secondary" th:href="@{/menus/{id}/xlsx(id=${menu.summary.id})}">Скачать Excel</a>
+            <a class="button secondary" th:href="@{/menus/{id}/xlsx(id=${menu.summary.id})}">Меню в Excel</a>
+            <a class="button secondary" th:href="@{/reports/preparation(menuId=${menu.summary.id})}">План в Excel</a>
             <a th:if="${canEdit}" class="button primary"
                th:href="@{/menus/{id}/edit(id=${menu.summary.id})}">Изменить</a>
         </div>
@@ -23,19 +24,21 @@
     <p th:if="${notice}" class="notice" role="status" th:text="${notice}"></p>
     <div class="table-wrap" tabindex="0" aria-label="Состав меню">
         <table>
-            <thead><tr><th>Позиция</th><th>Блюдо</th><th class="number">Порция, г</th><th class="number">Ккал на порцию</th></tr></thead>
+            <thead><tr><th>Позиция</th><th>Блюдо</th><th class="number">Порция, г</th><th class="number">Ккал на порцию</th><th class="number">Выход, г</th></tr></thead>
             <tbody>
                 <tr th:each="line : ${menu.lines}">
-                    <td th:text="${line.slot.label}"></td>
+                    <td th:text="${line.slotLabel}"></td>
                     <td th:text="${line.dishName}"></td>
                     <td class="number" th:text="${line.portionGrams}"></td>
                     <td class="number" th:text="${line.energyKcal}"></td>
+                    <td class="number" th:text="${line.batchGrams(menu.summary.portions)}"></td>
                 </tr>
             </tbody>
             <tfoot>
                 <tr><th colspan="2">Итого на человека</th>
                     <td class="number" th:text="${menu.totalGrams}"></td>
-                    <td class="number" th:text="${menu.totalEnergy}"></td></tr>
+                    <td class="number" th:text="${menu.totalEnergy}"></td>
+                    <td class="number" aria-label="Выход для всей группы"></td></tr>
             </tfoot>
         </table>
     </div>

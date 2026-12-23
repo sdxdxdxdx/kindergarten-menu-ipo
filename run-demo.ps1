@@ -1,6 +1,6 @@
 param(
-    [ValidateRange(1024, 65535)][int]$WebPort = 8086,
-    [ValidateRange(1024, 65535)][int]$DbPort = 55486,
+    [ValidateRange(1024, 65535)][int]$WebPort = 8090,
+    [ValidateRange(1024, 65535)][int]$DbPort = 55490,
     [string]$Java,
     [string]$PgBin
 )
@@ -30,11 +30,12 @@ function Find-Java {
     throw 'Java 17 or newer is required. Set JAVA_HOME or pass -Java with the path to java.exe.'
 }
 
-function Find-Postgres {
+function Find-Postgres([string]$AppRoot) {
     $candidates = @()
     if ($PgBin) {
         $candidates += $PgBin
     } else {
+        $candidates += Join-Path $AppRoot 'runtime\pgsql\bin'
         if ($env:PG_BIN) { $candidates += $env:PG_BIN }
         $candidates += @(Get-Command pg_ctl.exe -All -CommandType Application -ErrorAction SilentlyContinue |
             ForEach-Object { Split-Path -Parent $_.Source })
@@ -44,41 +45,52 @@ function Find-Postgres {
         $candidates += Join-Path ([IO.Path]::GetPathRoot($PSScriptRoot)) 'Programs\Postgres\bin'
     }
     foreach ($candidate in $candidates) {
-        if (Test-Path -LiteralPath (Join-Path $candidate 'initdb.exe') -PathType Leaf) { return $candidate }
+        if (Test-Path -LiteralPath (Join-Path $candidate 'initdb.exe') -PathType Leaf) {
+            return (Resolve-Path -LiteralPath $candidate).ProviderPath
+        }
     }
     throw 'PostgreSQL is required. Set PG_BIN or pass -PgBin with the PostgreSQL bin folder.'
 }
 
 $javaExe = Find-Java
-$pg = Find-Postgres
-$jar = Join-Path $PSScriptRoot 'target\kindergarten-menu.jar'
+$jar = Join-Path $PSScriptRoot 'runtime\kindergarten-menu.jar'
 if (!(Test-Path -LiteralPath $jar -PathType Leaf)) {
-    $jar = Join-Path $PSScriptRoot 'runtime\kindergarten-menu.jar'
+    $jar = Join-Path $PSScriptRoot 'target\kindergarten-menu.jar'
 }
 if (!(Test-Path -LiteralPath $jar -PathType Leaf)) {
     throw 'JAR not found. Run mvn package in this folder.'
 }
-$local = Join-Path $PSScriptRoot '.local'
+$root = $PSScriptRoot
+$local = Join-Path $root '.local'
 [IO.Directory]::CreateDirectory($local) | Out-Null
+try {
+    $lockPath = Join-Path $local 'run.lock'
+    $lock = [IO.File]::Open($lockPath, 'OpenOrCreate', 'ReadWrite', 'None')
+} catch [IO.IOException] {
+    throw 'A launcher is already running in this installation, or the data directory is locked.'
+}
 $drive = $null
 $startedHere = $false
 $pgStopped = $true
 try {
-    if ($local -match '[^\x20-\x7e]') {
+    if ($root -match '[^\x20-\x7e]') {
         $occupied = [IO.DriveInfo]::GetDrives().Name
         foreach ($letterCode in (90..80)) {
             $name = "$([char]$letterCode):"
             if ($occupied -contains "$name\") { continue }
-            & subst.exe $name $local
+            & subst.exe $name $root
             if ($LASTEXITCODE -eq 0) {
                 $drive = $name
-                $local = "$name\"
+                $root = "$name\"
+                $local = Join-Path $root '.local'
                 break
             }
         }
         if (!$drive) { throw 'Could not assign an ASCII drive path for PostgreSQL.' }
     }
 
+    $pg = Find-Postgres $root
+    if ($WebPort -eq $DbPort) { throw 'Choose different ports for the application and PostgreSQL.' }
     $data = Join-Path $local 'pgdata'
     $pwFile = Join-Path $local 'db-password.txt'
     if (!(Test-Path -LiteralPath $pwFile)) {
@@ -105,6 +117,7 @@ try {
     }
 
     $env:PGPASSWORD = $password
+    $env:PGCONNECT_TIMEOUT = 4
     $db = 'kindergarten_menu'
     $exists = & (Join-Path $pg 'psql.exe') -h 127.0.0.1 -p $DbPort -U menu_demo -d postgres -tAc "select 1 from pg_database where datname='$db'"
     if ($LASTEXITCODE -ne 0) { throw "Could not connect to the demo database on port $DbPort." }
@@ -117,14 +130,8 @@ try {
     $env:MENU_DB_URL = "jdbc:postgresql://127.0.0.1:$DbPort/$db"
     $env:MENU_DB_USER = 'menu_demo'
     $env:MENU_DB_PASSWORD = $password
-    if (!$env:MENU_PLANNER_PASSWORD) {
-        $env:MENU_PLANNER_PASSWORD = [guid]::NewGuid().ToString('N')
-        Write-Host "Demo login planner / $env:MENU_PLANNER_PASSWORD"
-    }
-    if (!$env:MENU_KITCHEN_PASSWORD) {
-        $env:MENU_KITCHEN_PASSWORD = [guid]::NewGuid().ToString('N')
-        Write-Host "Demo login kitchen / $env:MENU_KITCHEN_PASSWORD"
-    }
+    if (!$env:MENU_PLANNER_PASSWORD) { $env:MENU_PLANNER_PASSWORD = 'PlanDemo23!' }
+    if (!$env:MENU_KITCHEN_PASSWORD) { $env:MENU_KITCHEN_PASSWORD = 'KitchenDemo23!' }
     Write-Host "Web: http://127.0.0.1:$WebPort/menus"
     Write-Host 'Keep this window open. Press Ctrl+C to stop.'
     & $javaExe '-Dfile.encoding=UTF-8' -jar $jar
@@ -134,7 +141,8 @@ try {
         & $pgctl -D $data -m fast -w stop
         $pgStopped = $LASTEXITCODE -eq 0
     }
-    if ($drive -and (!$startedHere -or $pgStopped)) {
+    $lock.Dispose()
+    if ($drive -and $pgStopped) {
         & subst.exe $drive /D
     }
 }

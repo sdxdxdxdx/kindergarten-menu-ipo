@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout :: head('Отчёты Excel')}"></head>
+<body>
+<header th:replace="~{layout :: header}"></header>
+<main class="wrap">
+    <div class="page-heading"><h1>Отчёты Excel</h1></div>
+    <div class="report-grid">
+        <section class="surface" aria-labelledby="dish-report">
+            <h2 id="dish-report">Блюда для выбранной позиции</h2>
+            <form th:action="@{/reports/dishes}" method="get">
+                <label for="slot">Позиция меню</label>
+                <select id="slot" name="slot" required>
+                    <option value="">Выберите позицию</option>
+                    <option th:each="slot : ${slots}" th:value="${slot.code}" th:text="${slot.label}"></option>
+                </select>
+                <div class="actions"><button class="secondary" type="submit">Скачать список блюд</button></div>
+            </form>
+        </section>
+        <section class="surface" aria-labelledby="daily-report">
+            <h2 id="daily-report">Отчёты по сохранённому меню</h2>
+            <p th:if="${menus.empty}">Сохранённых меню пока нет.</p>
+            <form th:unless="${menus.empty}" th:action="@{/reports/menu}" method="get">
+                <label for="menuId">Дата и группа</label>
+                <select id="menuId" name="menuId" required>
+                    <option value="">Выберите меню</option>
+                    <option th:each="menu : ${menus}" th:value="${menu.id}"
+                            th:text="${#temporals.format(menu.date, 'dd.MM.yyyy') + ' · ' + menu.groupName}"></option>
+                </select>
+                <div class="actions">
+                    <button class="secondary" type="submit">Скачать меню группы</button>
+                    <button class="secondary" type="submit" th:formaction="@{/reports/preparation}">Скачать план приготовления</button>
+                </div>
+            </form>
+        </section>
+    </div>
+</main>
+</body>
+</html>

@@ -16,6 +16,9 @@ public interface MenuRepository extends JpaRepository<MenuDay, Long> {
     @EntityGraph(attributePaths = "group")
     List<MenuDay> findAllByOrderByMenuDateDescIdDesc();
 
+    @EntityGraph(attributePaths = {"group", "entries", "entries.dish"})
+    Optional<MenuDay> findOneById(long id);
+
     boolean existsByMenuDateAndGroupId(LocalDate date, Long groupId);
     boolean existsByMenuDateAndGroupIdAndIdNot(LocalDate date, Long groupId, Long menuId);
 

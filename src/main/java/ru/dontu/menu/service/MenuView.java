@@ -3,21 +3,34 @@ package ru.dontu.menu.service;
 import ru.dontu.menu.model.Slot;
 
 import java.util.EnumMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+import static java.util.stream.Collectors.groupingBy;
+import static java.util.stream.Collectors.toList;
+
 public record MenuView(MenuSummary summary, List<Line> lines) {
-    public record Line(Slot slot, long dishId, String dishName, int portionGrams, int energyKcal) {}
-
-    public int getTotalGrams() {
-        return lines.stream().mapToInt(Line::portionGrams).sum();
+    public record Line(Slot slot, String slotLabel, String mealName, long dishId, String dishName,
+                       int portionGrams, int energyKcal) {
+        public long batchGrams(int portions) {
+            return (long) portionGrams * portions;
+        }
     }
 
-    public int getTotalEnergy() {
-        return lines.stream().mapToInt(Line::energyKcal).sum();
+    public Map<String, List<Line>> byMeal() {
+        return lines.stream().collect(groupingBy(Line::mealName, LinkedHashMap::new, toList()));
     }
 
-    public int getTotalBatchGrams() {
+    public long getTotalGrams() {
+        return lines.stream().mapToLong(Line::portionGrams).sum();
+    }
+
+    public long getTotalEnergy() {
+        return lines.stream().mapToLong(Line::energyKcal).sum();
+    }
+
+    public long getTotalBatchGrams() {
         return getTotalGrams() * summary.portions();
     }
 

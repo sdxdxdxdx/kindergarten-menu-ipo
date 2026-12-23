@@ -22,11 +22,14 @@ public class MenuService {
     private final MenuRepository menus;
     private final GroupRepository groups;
     private final DishRepository dishes;
+    private final MealSlotRepository slots;
 
-    public MenuService(MenuRepository menus, GroupRepository groups, DishRepository dishes) {
+    public MenuService(MenuRepository menus, GroupRepository groups, DishRepository dishes,
+                       MealSlotRepository slots) {
         this.menus = menus;
         this.groups = groups;
         this.dishes = dishes;
+        this.slots = slots;
     }
 
     public List<MenuSummary> list() {
@@ -34,11 +37,19 @@ public class MenuService {
     }
 
     public MenuView get(long id) {
-        return view(menus.findById(id).orElseThrow(MenuService::missingMenu));
+        return view(menus.findOneById(id).orElseThrow(MenuService::missingMenu));
     }
 
     public List<CareGroup> groupOptions() {
         return groups.findAllByOrderByName();
+    }
+
+    public List<MealSlot> slotOptions() {
+        return slots.findAllByOrderByDisplayOrder();
+    }
+
+    public List<Dish> dishesForSlot(Slot slot) {
+        return dishes.findAllBySlotOrderByNameAscIdAsc(slot);
     }
 
     public Map<Slot, List<Dish>> dishOptions() {
@@ -71,6 +82,7 @@ public class MenuService {
     @Transactional
     public MenuView create(MenuForm form) {
         CareGroup group = validate(form, null);
+        checkPortions(form.portions());
         return save(new MenuDay(form.date(), group, form.portions(), selection(form)));
     }
 
@@ -78,6 +90,7 @@ public class MenuService {
     public MenuView update(long id, MenuForm form) {
         MenuDay menu = menus.findLockedById(id).orElseThrow(MenuService::missingMenu);
         CareGroup group = validate(form, id);
+        checkPortions(form.portions());
         menu.revise(form.date(), group, form.portions(), selection(form));
         return save(menu);
     }
@@ -106,9 +119,20 @@ public class MenuService {
         }
     }
 
+    private static void checkPortions(Integer portions) {
+        if (portions == null || portions < 1 || portions > 100) {
+            throw new MenuRuleException("portions", "Укажите от 1 до 100 порций.");
+        }
+    }
+
     private CareGroup group(Long groupId) {
-        return groups.findById(groupId).orElseThrow(() -> new MenuRuleException(
-                "groupId", "Выберите группу из списка."));
+        if (groupId != null) {
+            var group = groups.findById(groupId);
+            if (group.isPresent()) {
+                return group.get();
+            }
+        }
+        throw new MenuRuleException("groupId", "Выберите группу из списка.");
     }
 
     private Map<Slot, Dish> selection(MenuForm form) {
@@ -150,10 +174,17 @@ public class MenuService {
                 group.getAgeBand(), menu.getPortions());
     }
 
-    private static MenuView view(MenuDay menu) {
-        List<MenuView.Line> lines = menu.getEntries().stream().sorted(Comparator.comparing(MenuEntry::getSlot))
-                .map(entry -> new MenuView.Line(entry.getSlot(), entry.getDish().getId(), entry.getDish().getName(),
-                        entry.getDish().getPortionGrams(), entry.getDish().getEnergyKcal())).toList();
+    private MenuView view(MenuDay menu) {
+        Map<Slot, MealSlot> positions = new EnumMap<>(Slot.class);
+        slotOptions().forEach(slot -> positions.put(slot.getCode(), slot));
+        List<MenuView.Line> lines = menu.getEntries().stream()
+                .sorted(Comparator.comparingInt(entry -> positions.get(entry.getSlot()).getDisplayOrder()))
+                .map(entry -> {
+                    MealSlot position = positions.get(entry.getSlot());
+                    Dish dish = entry.getDish();
+                    return new MenuView.Line(position.getCode(), position.getLabel(), position.getMealName(),
+                            dish.getId(), dish.getName(), dish.getPortionGrams(), dish.getEnergyKcal());
+                }).toList();
         return new MenuView(summary(menu), lines);
     }
 }
