@@ -10,9 +10,13 @@
 <header th:fragment="header">
     <div class="wrap header-row">
         <a class="brand" th:href="@{/menus}">Меню детского сада</a>
-        <form th:action="@{/logout}" method="post">
-            <button class="secondary signout" type="submit">Выйти</button>
-        </form>
+        <nav class="header-nav" aria-label="Основная навигация">
+            <a th:href="@{/menus}">Меню</a>
+            <a th:href="@{/reports}">Отчёты</a>
+            <form th:action="@{/logout}" method="post">
+                <button class="secondary signout" type="submit">Выйти</button>
+            </form>
+        </nav>
     </div>
 </header>
 </body>

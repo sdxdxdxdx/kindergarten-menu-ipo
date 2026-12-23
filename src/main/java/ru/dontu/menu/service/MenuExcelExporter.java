@@ -4,102 +4,174 @@ import org.apache.poi.ss.usermodel.*;
 import org.apache.poi.ss.util.CellRangeAddress;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.springframework.stereotype.Service;
+import ru.dontu.menu.model.Dish;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.stream.Collectors;
 
 @Service
 public class MenuExcelExporter {
-    private static final String[] HEADERS = {
-            "Позиция", "Блюдо", "Порция, г", "Ккал на порцию", "Порций", "Общий выход, г"
-    };
-    private static final int[] WIDTHS = {19, 29, 12, 16, 10, 17};
-    private static final int HEADER_ROW = 5;
-    private static final int FIRST_DATA_ROW = HEADER_ROW + 1;
+    private static final int TABLE_HEADER = 4;
 
-    public byte[] export(MenuView menu) throws IOException {
-        try (var workbook = new XSSFWorkbook(); var buffer = new ByteArrayOutputStream()) {
-            Sheet sheet = workbook.createSheet("Меню");
-            var styles = new Styles(workbook);
-            formatSheet(sheet);
-            writeHeading(sheet, menu.summary(), styles);
-            Row header = sheet.createRow(HEADER_ROW);
-            header.setHeightInPoints(25);
-            for (int column = 0; column < HEADERS.length; column++) {
-                cell(header, column, styles.header).setCellValue(HEADERS[column]);
+    public byte[] dishList(List<Dish> dishes) throws IOException {
+        String[] headers = {"Блюдо", "Код позиции", "Выход порции, г", "Ккал на порцию"};
+        try (var workbook = new XSSFWorkbook()) {
+            Sheet sheet = start(workbook, "Блюда", new int[]{39, 22, 20, 20});
+            var style = new Styles(workbook);
+            mergeText(sheet, sheet.createRow(0), 0, 3, style.title, "Блюда для выбранной позиции меню");
+            for (int i = 1; i < TABLE_HEADER; i++) {
+                sheet.createRow(i).setHeightInPoints(5);
             }
+            writeHeader(sheet, headers, style);
+            int index = TABLE_HEADER + 1;
+            for (Dish dish : dishes) {
+                Row row = sheet.createRow(index++);
+                text(row, 0, style.item, dish.getName());
+                text(row, 1, style.item, dish.getSlot().name());
+                number(row, 2, style.itemNumber, dish.getPortionGrams());
+                number(row, 3, style.itemNumber, dish.getEnergyKcal());
+            }
+            if (dishes.isEmpty()) {
+                mergeText(sheet, sheet.createRow(index++), 0, 3, style.item, "Для позиции нет записей.");
+            }
+            return finish(workbook, headers.length, index - 1);
+        }
+    }
 
-            int rowIndex = FIRST_DATA_ROW;
-            for (MenuView.Line line : menu.lines()) {
-                writeLine(sheet.createRow(rowIndex), line, styles);
-                rowIndex++;
+    public byte[] dailyMenu(MenuView menu) throws IOException {
+        String[] headers = {"Приём пищи", "Позиция", "Блюдо", "Выход порции, г", "Ккал на порцию", "Выход на группу, г"};
+        try (var workbook = new XSSFWorkbook()) {
+            Sheet sheet = start(workbook, "Меню", new int[]{16, 20, 30, 17, 17, 21});
+            var style = new Styles(workbook);
+            writeMenuHeading(sheet, menu.summary(), headers.length, style, "Меню группы на день");
+            writeHeader(sheet, headers, style);
+            int index = TABLE_HEADER + 1;
+            List<Integer> subtotals = new ArrayList<>();
+            for (var meal : menu.byMeal().entrySet()) {
+                int first = index + 1;
+                for (MenuView.Line line : meal.getValue()) {
+                    Row row = sheet.createRow(index++);
+                    text(row, 0, style.item, line.mealName());
+                    text(row, 1, style.item, line.slotLabel());
+                    text(row, 2, style.item, line.dishName());
+                    number(row, 3, style.itemNumber, line.portionGrams());
+                    number(row, 4, style.itemNumber, line.energyKcal());
+                    formula(row, 5, style.itemNumber, "D" + index + "*$F$3");
+                }
+                Row subtotal = sheet.createRow(index++);
+                mergeText(sheet, subtotal, 0, 2, style.totalLabel, "Итого: " + meal.getKey().toLowerCase(Locale.ROOT));
+                for (int column = 3; column < headers.length; column++) {
+                    char letter = (char) ('A' + column);
+                    formula(subtotal, column, style.totalNumber, "SUM(" + letter + first + ":" + letter + (index - 1) + ")");
+                }
+                subtotals.add(index);
             }
-            writeTotals(sheet, rowIndex, styles);
-            workbook.setPrintArea(0, 0, HEADERS.length - 1, 1, rowIndex);
-            workbook.getCreationHelper().createFormulaEvaluator().evaluateAll();
-            workbook.setForceFormulaRecalculation(true);
+            Row total = sheet.createRow(index);
+            mergeText(sheet, total, 0, 2, style.totalLabel, "Итого за день");
+            for (int column = 3; column < headers.length; column++) {
+                final char letter = (char) ('A' + column);
+                String cells = subtotals.stream().map(row -> String.valueOf(letter) + row).collect(Collectors.joining(","));
+                formula(total, column, style.totalNumber, cells.isEmpty() ? "0" : "SUM(" + cells + ")");
+            }
+            return finish(workbook, headers.length, index);
+        }
+    }
+
+    public byte[] preparationPlan(MenuView menu) throws IOException {
+        String[] headers = {"Приём пищи", "Блюд", "Порций каждого блюда", "Порций всего", "Выход на группу, г", "Выход, кг"};
+        try (var workbook = new XSSFWorkbook()) {
+            Sheet sheet = start(workbook, "План", new int[]{24, 17, 22, 17, 22, 15});
+            var style = new Styles(workbook);
+            writeMenuHeading(sheet, menu.summary(), headers.length, style, "План приготовления");
+            writeHeader(sheet, headers, style);
+            int index = TABLE_HEADER + 1;
+            int first = index + 1;
+            for (var meal : menu.byMeal().entrySet()) {
+                List<MenuView.Line> lines = meal.getValue();
+                long singlePortionGrams = lines.stream().mapToLong(MenuView.Line::portionGrams).sum();
+                Row row = sheet.createRow(index++);
+                text(row, 0, style.item, meal.getKey());
+                number(row, 1, style.itemNumber, lines.size());
+                formula(row, 2, style.itemNumber, "$F$3");
+                formula(row, 3, style.itemNumber, "B" + index + "*C" + index);
+                formula(row, 4, style.itemNumber, singlePortionGrams + "*C" + index);
+                formula(row, 5, style.decimal, "E" + index + "/1000");
+            }
+            Row total = sheet.createRow(index);
+            text(total, 0, style.totalLabel, "Итого за день");
+            cell(total, 2, style.totalNumber);
+            for (int column : new int[]{1, 3, 4}) {
+                char letter = (char) ('A' + column);
+                String expression = index >= first ? "SUM(" + letter + first + ":" + letter + index + ")" : "0";
+                formula(total, column, style.totalNumber, expression);
+            }
+            formula(total, 5, style.totalDecimal, "E" + (index + 1) + "/1000");
+            return finish(workbook, headers.length, index);
+        }
+    }
+
+    private static Sheet start(Workbook workbook, String sheetName, int[] widths) {
+        Sheet sheet = workbook.createSheet(sheetName);
+        sheet.setDisplayGridlines(false);
+        sheet.setDefaultRowHeightInPoints(21);
+        sheet.createFreezePane(0, TABLE_HEADER + 1);
+        for (int i = 0; i < widths.length; i++) {
+            sheet.setColumnWidth(i, widths[i] * 256);
+        }
+        sheet.setFitToPage(true);
+        sheet.setHorizontallyCenter(true);
+        var print = sheet.getPrintSetup();
+        print.setPaperSize(PrintSetup.A4_PAPERSIZE);
+        print.setLandscape(true);
+        print.setFitWidth((short) 1);
+        print.setFitHeight((short) 1);
+        return sheet;
+    }
+
+    private static void writeMenuHeading(Sheet sheet, MenuSummary menu, int columns, Styles style, String title) {
+        mergeText(sheet, sheet.createRow(0), 0, columns - 1, style.title, title);
+        Row group = sheet.createRow(1);
+        text(group, 0, style.label, "Группа");
+        mergeText(sheet, group, 1, 4, style.item, menu.groupName() + " (" + menu.ageBand() + ")");
+        Row date = sheet.createRow(2);
+        text(date, 0, style.label, "Дата");
+        cell(date, 1, style.date).setCellValue(menu.date());
+        text(date, 4, style.label, "Детей / порций");
+        number(date, 5, style.itemNumber, menu.portions());
+        sheet.createRow(3).setHeightInPoints(6);
+    }
+
+    private static void writeHeader(Sheet sheet, String[] headers, Styles style) {
+        Row row = sheet.createRow(TABLE_HEADER);
+        row.setHeightInPoints(35);
+        for (int i = 0; i < headers.length; i++) {
+            text(row, i, style.header, headers[i]);
+        }
+        sheet.setRepeatingRows(new CellRangeAddress(TABLE_HEADER, TABLE_HEADER, -1, -1));
+    }
+
+    private static byte[] finish(Workbook workbook, int columns, int lastRow) throws IOException {
+        workbook.setPrintArea(0, 0, columns - 1, 0, lastRow);
+        workbook.getCreationHelper().createFormulaEvaluator().evaluateAll();
+        workbook.setForceFormulaRecalculation(true);
+        try (var buffer = new ByteArrayOutputStream()) {
             workbook.write(buffer);
             return buffer.toByteArray();
         }
     }
 
-    private static void formatSheet(Sheet sheet) {
-        sheet.setDisplayGridlines(false);
-        sheet.createFreezePane(0, FIRST_DATA_ROW);
-        sheet.setDefaultRowHeightInPoints(19);
-        for (int column = 0; column < WIDTHS.length; column++) {
-            sheet.setColumnWidth(column, WIDTHS[column] * 256);
+    private static void mergeText(Sheet sheet, Row row, int first, int last, CellStyle style, String value) {
+        for (int i = first; i <= last; i++) {
+            cell(row, i, style);
         }
-        sheet.setFitToPage(true);
-        sheet.setHorizontallyCenter(true);
-        PrintSetup setup = sheet.getPrintSetup();
-        setup.setPaperSize(PrintSetup.A4_PAPERSIZE);
-        setup.setLandscape(true);
-        setup.setFitWidth((short) 1);
-        setup.setFitHeight((short) 1);
-    }
-
-    private static void writeHeading(Sheet sheet, MenuSummary summary, Styles styles) {
-        Row title = sheet.createRow(1);
-        title.setHeightInPoints(29);
-        sheet.addMergedRegion(new CellRangeAddress(1, 1, 0, 5));
-        cell(title, 0, styles.title).setCellValue("Меню детского сада на день");
-
-        Row metadata = sheet.createRow(2);
-        cell(metadata, 0, styles.label).setCellValue("Дата");
-        cell(metadata, 1, styles.date).setCellValue(summary.date());
-        cell(metadata, 2, styles.label).setCellValue("Группа");
-        cell(metadata, 3, styles.text).setCellValue(summary.groupName());
-        sheet.addMergedRegion(new CellRangeAddress(2, 2, 3, 5));
-
-        Row portions = sheet.createRow(3);
-        cell(portions, 0, styles.label).setCellValue("Возраст");
-        cell(portions, 1, styles.text).setCellValue(summary.ageBand());
-        cell(portions, 2, styles.label).setCellValue("Порций");
-        cell(portions, 3, styles.number).setCellValue(summary.portions());
-    }
-
-    private static void writeLine(Row row, MenuView.Line line, Styles styles) {
-        int r = row.getRowNum() + 1;
-        cell(row, 0, styles.item).setCellValue(line.slot().getLabel());
-        cell(row, 1, styles.item).setCellValue(line.dishName());
-        cell(row, 2, styles.itemNumber).setCellValue(line.portionGrams());
-        cell(row, 3, styles.itemNumber).setCellValue(line.energyKcal());
-        cell(row, 4, styles.itemNumber).setCellFormula("$D$4");
-        cell(row, 5, styles.itemNumber).setCellFormula("C" + r + "*E" + r);
-    }
-
-    private static void writeTotals(Sheet sheet, int index, Styles styles) {
-        Row row = sheet.createRow(index);
-        row.setHeightInPoints(23);
-        for (int column = 0; column < HEADERS.length; column++) {
-            cell(row, column, column < 2 ? styles.totalLabel : styles.totalNumber);
-        }
-        row.getCell(0).setCellValue("Итого за день");
-        sheet.addMergedRegion(new CellRangeAddress(index, index, 0, 1));
-        for (int column : new int[]{2, 3, 5}) {
-            char letter = (char) ('A' + column);
-            row.getCell(column).setCellFormula("SUM(" + letter + (FIRST_DATA_ROW + 1) + ":" + letter + index + ")");
+        row.getCell(first).setCellValue(value);
+        sheet.addMergedRegion(new CellRangeAddress(row.getRowNum(), row.getRowNum(), first, last));
+        if (row.getRowNum() == 0) {
+            row.setHeightInPoints(31);
         }
     }
 
@@ -109,55 +181,45 @@ public class MenuExcelExporter {
         return cell;
     }
 
+    private static void text(Row row, int col, CellStyle style, String value) {
+        cell(row, col, style).setCellValue(value);
+    }
+
+    private static void number(Row row, int col, CellStyle style, long value) {
+        cell(row, col, style).setCellValue(value);
+    }
+
+    private static void formula(Row row, int col, CellStyle style, String formula) {
+        cell(row, col, style).setCellFormula(formula);
+    }
+
     private static class Styles {
-        private final CellStyle title;
-        private final CellStyle text;
-        private final CellStyle label;
-        private final CellStyle number;
-        private final CellStyle date;
-        private final CellStyle header;
-        private final CellStyle item;
-        private final CellStyle itemNumber;
-        private final CellStyle totalLabel;
-        private final CellStyle totalNumber;
+        final CellStyle title, label, date, header, item, itemNumber, decimal, totalLabel, totalNumber, totalDecimal;
 
         Styles(Workbook workbook) {
-            Font regular = font(workbook, false, 10);
-            Font bold = font(workbook, true, 10);
-            short baseNumber = workbook.createDataFormat().getFormat("#,##0");
-            title = style(workbook, font(workbook, true, 14));
-            text = style(workbook, regular);
-            label = style(workbook, bold);
-            number = style(workbook, regular);
-            number.setAlignment(HorizontalAlignment.RIGHT);
-            number.setDataFormat(baseNumber);
+            Font regular = workbook.createFont();
+            regular.setFontName("Arial");
+            regular.setFontHeightInPoints((short) 12);
+            var formats = workbook.createDataFormat();
+            short integer = formats.getFormat("#,##0");
+            short kilograms = formats.getFormat("#,##0.000");
+            title = style(workbook, regular);
+            label = style(workbook, regular);
             date = style(workbook, regular);
+            date.setDataFormat(formats.getFormat("dd.mm.yyyy"));
             date.setAlignment(HorizontalAlignment.LEFT);
-            date.setDataFormat(workbook.createDataFormat().getFormat("dd.mm.yyyy"));
-            header = style(workbook, bold);
+            header = style(workbook, regular);
             header.setWrapText(true);
-            setBand(header, IndexedColors.GREY_25_PERCENT);
+            header.setBorderBottom(BorderStyle.THIN);
             item = style(workbook, regular);
             item.setBorderBottom(BorderStyle.HAIR);
             item.setBottomBorderColor(IndexedColors.GREY_25_PERCENT.getIndex());
-            itemNumber = workbook.createCellStyle();
-            itemNumber.cloneStyleFrom(item);
-            itemNumber.setAlignment(HorizontalAlignment.RIGHT);
-            itemNumber.setDataFormat(baseNumber);
-            totalLabel = style(workbook, bold);
-            setBand(totalLabel, IndexedColors.PALE_BLUE);
-            totalNumber = workbook.createCellStyle();
-            totalNumber.cloneStyleFrom(totalLabel);
-            totalNumber.setAlignment(HorizontalAlignment.RIGHT);
-            totalNumber.setDataFormat(baseNumber);
-        }
-
-        private static Font font(Workbook workbook, boolean bold, int points) {
-            Font font = workbook.createFont();
-            font.setFontName("Arial");
-            font.setBold(bold);
-            font.setFontHeightInPoints((short) points);
-            return font;
+            itemNumber = numeric(workbook, item, integer);
+            decimal = numeric(workbook, item, kilograms);
+            totalLabel = style(workbook, regular);
+            totalLabel.setBorderTop(BorderStyle.THIN);
+            totalNumber = numeric(workbook, totalLabel, integer);
+            totalDecimal = numeric(workbook, totalLabel, kilograms);
         }
 
         private static CellStyle style(Workbook workbook, Font font) {
@@ -167,9 +229,13 @@ public class MenuExcelExporter {
             return style;
         }
 
-        private static void setBand(CellStyle style, IndexedColors color) {
-            style.setFillForegroundColor(color.getIndex());
-            style.setFillPattern(FillPatternType.SOLID_FOREGROUND);
+        private static CellStyle numeric(Workbook workbook, CellStyle source, short numberFormat) {
+            CellStyle style = workbook.createCellStyle();
+            style.cloneStyleFrom(source);
+            style.setAlignment(HorizontalAlignment.RIGHT);
+            style.setDataFormat(numberFormat);
+            return style;
         }
+
     }
 }

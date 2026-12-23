@@ -7,7 +7,6 @@ import org.springframework.ui.Model;
 import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
-import ru.dontu.menu.model.Slot;
 import ru.dontu.menu.service.MenuForm;
 import ru.dontu.menu.service.MenuRuleException;
 import ru.dontu.menu.service.MenuService;
@@ -114,7 +113,7 @@ public class MenuController {
         model.addAttribute("menuId", id);
         model.addAttribute("groups", menus.groupOptions());
         model.addAttribute("dishes", menus.dishOptions());
-        model.addAttribute("slots", Slot.values());
+        model.addAttribute("slots", menus.slotOptions());
         return "form";
     }
 
